@@ -1,5 +1,6 @@
 package app.knackling
 
+import app.knackling.widget.Widgets
 import android.app.Application
 import android.content.Context
 import androidx.room.withTransaction
@@ -52,7 +53,7 @@ class AppContainer(context: Context) {
             dao.insert(h.copy(order = order, shiny = Random.nextInt(40) == 0))
         } else { dao.update(h); h.id }
     }
-    suspend fun archive(h: Hobby, on: Boolean) = lock.withLock { dao.update(h.copy(archived = on)) }
+    suspend fun archive(h: Hobby, on: Boolean) = lock.withLock { dao.update(h.copy(archived = on)) }.also { Widgets.refresh(app) }
     suspend fun deleteHobby(id: Long) = lock.withLock {
         dao.sessionList().filter { it.hobbyId == id }.forEach { Photos.delete(app, it.photo) }
         dao.projectList().filter { it.hobbyId == id }.forEach { Photos.delete(app, it.photo) }
@@ -65,13 +66,13 @@ class AppContainer(context: Context) {
     suspend fun saveSession(s: Session): Long = lock.withLock {
         val fixed = s.copy(day = dayOf(s.start), minutes = s.minutes.coerceIn(1, 24 * 60))
         if (s.id == 0L) dao.insert(fixed) else { dao.update(fixed); s.id }
-    }
+    }.also { Widgets.refresh(app) }
     suspend fun deleteSession(s: Session) = lock.withLock { Photos.delete(app, s.photo); dao.deleteSession(s.id) }
 
     /** Starts the clock on a hobby (another running session is dropped into the past as it is). */
     suspend fun startLive(hobbyId: Long, idea: Boolean = false) {
         settings.update { it.copy(live = Live(hobbyId, System.currentTimeMillis(), idea = idea)) }
-        LiveNote.show(app)
+        LiveNote.show(app); Widgets.refresh(app)
     }
     suspend fun pauseLive(on: Boolean) {
         settings.update { s -> val l = s.live ?: return@update s
@@ -79,7 +80,7 @@ class AppContainer(context: Context) {
             s.copy(live = if (on && !l.paused) l.copy(banked = l.ms(now), paused = true) else if (!on && l.paused) l.copy(since = now, paused = false) else l) }
         LiveNote.show(app)
     }
-    suspend fun stopLive() { settings.update { it.copy(live = null) }; LiveNote.hide(app) }
+    suspend fun stopLive() { settings.update { it.copy(live = null) }; LiveNote.hide(app); Widgets.refresh(app) }
 
     // ---------- projects ----------
 

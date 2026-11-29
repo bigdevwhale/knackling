@@ -61,8 +61,10 @@ import app.knackling.ui.components.tap
 import app.knackling.ui.theme.C
 import app.knackling.ui.theme.T
 
-val GOALS = listOf(0, 60, 120, 180, 300, 420)
-fun goalText(m: Int) = if (m == 0) tr("без цели", "no goal") else if (m < 60) tr("$m мин", "$m min") else tr("${m / 60} ч", "${m / 60} h")
+// 30 minutes for a hobby there's little time for, but not none (#10)
+val GOALS = listOf(0, 30, 60, 120, 180, 300, 420)
+fun goalText(m: Int) = if (m == 0) tr("без цели", "no goal") else if (m < 60) tr("$m мин", "$m min") else if (m % 60 == 0) tr("${m / 60} ч", "${m / 60} h")
+    else tr("${m / 60},${m % 60 * 10 / 60} ч", "${m / 60}.${m % 60 * 10 / 60} h")
 
 /** The catalogue: forty hobbies on shelves by kind, each with the apprentice that hatches for it, and «my own». */
 @OptIn(ExperimentalLayoutApi::class)

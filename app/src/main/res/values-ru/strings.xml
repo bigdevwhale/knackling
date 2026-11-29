@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Knackling</string>
+    <string name="widget_week">Хобби недели</string>
+    <string name="widget_week_about">Минуты за неделю против цели и занятие в одно касание</string>
 </resources>

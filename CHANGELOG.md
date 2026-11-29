@@ -6,6 +6,17 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.3.0] - 2026-11-29
+
+### Added
+- **A home-screen widget (#11).** «This week's hobbies»: every apprentice with this week's minutes against its goal, in a list that scrolls; ▶ starts a session right there, ■ opens the app to write it down. It follows every change at once.
+- **A 30-minute weekly goal (#10)** for a hobby there's little time for; goals like 90 minutes read «1,5 h».
+
+<!-- tg
+Появился виджет «Хобби недели»: минуты за неделю против цели и запуск занятия прямо с рабочего стола
+Недельную цель можно поставить в 30 минут – для хобби, на которые времени совсем мало
+-->
+
 ## [1.2.0] - 2026-11-27
 
 - A hobby's records and a project's sessions show the date of each session, not just the time (#7).

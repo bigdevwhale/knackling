@@ -102,7 +102,7 @@ class Book(val hobbies: List<Hobby>, val sessions: List<Session>, val projects: 
     fun lastDay(h: Hobby): Long? = of[h.id]?.maxOfOrNull { it.day }
 
     fun mood(h: Hobby): Mood {
-        if (s.live?.hobbyId == h.id) return Mood.WORKING
+        if (s.live?.has(h.id) == true) return Mood.WORKING
         val last = lastDay(h) ?: return Mood.CALM
         val gap = today - last
         return when { gap == 0L -> Mood.HAPPY; gap <= 3 -> Mood.CALM; gap <= 13 -> Mood.MISSING; else -> Mood.ASLEEP }

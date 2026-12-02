@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -171,7 +172,8 @@ fun Page(title: String, onBack: () -> Unit, action: (@Composable RowScope.() -> 
             Text(title, style = T.h2, modifier = Modifier.weight(1f).padding(start = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             action?.invoke(this)
         }
-        Column(Modifier.weight(1f).fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 18.dp).navigationBarsPadding().imePadding(),
+        // the keyboard shrinks the scrolling area itself (not just pads its content), so a focused field scrolls up above it
+        Column(Modifier.weight(1f).fillMaxWidth().imePadding().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 18.dp).navigationBarsPadding(),
             content = { content(); if (scroll) Spacer(Modifier.height(30.dp)) })
     }
 }
@@ -214,7 +216,12 @@ fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
     var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     // a number is usually replaced, not edited: tapping it selects all of it
     androidx.compose.runtime.LaunchedEffect(focused) { if (focused && number) { kotlinx.coroutines.delay(40); tv = tv.copy(selection = androidx.compose.ui.text.TextRange(0, tv.text.length)) } }
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(C.card2).padding(horizontal = 12.dp, vertical = 11.dp)) {
+    // the whole field stays above the keyboard: once it has come up, and as a note grows line by line
+    // (on its own Compose only scrolls to a field on focus, before the keyboard is up, and never follows the text)
+    val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val ime = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
+    androidx.compose.runtime.LaunchedEffect(focused, ime, tv.text.length) { if (focused && ime > 0) { kotlinx.coroutines.delay(60); bring.bringIntoView() } }
+    Box(modifier.bringIntoViewRequester(bring).clip(RoundedCornerShape(12.dp)).background(C.card2).padding(horizontal = 12.dp, vertical = 11.dp)) {
         if (value.isEmpty()) Text(hint, style = style.copy(color = C.mute), modifier = if (center) Modifier.fillMaxWidth() else Modifier, textAlign = if (center) TextAlign.Center else null)
         BasicTextField(tv, { tv = it; if (it.text != value) onChange(it.text) }, modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused }, textStyle = style.copy(color = C.ink, textAlign = if (center) TextAlign.Center else TextAlign.Start), singleLine = single,
             keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Decimal) else KeyboardOptions.Default, cursorBrush = SolidColor(C.acc))

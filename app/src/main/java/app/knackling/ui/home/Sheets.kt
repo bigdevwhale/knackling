@@ -86,7 +86,7 @@ fun QuestsSheet(b: Book, onDone: () -> Unit) {
     val c = LocalContext.current.container
     Sheet(onDone) {
         Text(tr("Задания", "Tasks"), style = T.h2)
-        Text(tr("Выполняются сами, когда ты занимаешься. Забери награду – нажми на свиток.", "They complete as you practise. Tap the scroll to take the reward."), style = T.small)
+        Text(tr("Выполняются сами, когда ты занимаешься. Забери награду – нажми на задание, а за все три открой сундучок.", "They complete as you practise. Tap a task to take its reward; all three open the chest."), style = T.small)
         listOf(false, true).forEach { weekly ->
             val list = if (weekly) Quests.week(b) else Quests.today(b)
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -101,7 +101,9 @@ fun QuestsSheet(b: Book, onDone: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically) {
                 Ico("chest", 36.dp, dim = !all || got)
                 Text(when { got -> tr("Сундучок открыт", "Chest opened"); all -> tr("Открой сундучок: +$reward искр", "Open the chest: +$reward sparks")
-                    else -> tr("Сундучок за все три: +$reward искр", "A chest for all three: +$reward sparks") }, style = T.smallB.copy(color = if (all && !got) C.ink else C.mute), modifier = Modifier.padding(start = 8.dp))
+                    else -> tr("Сундучок за все три: +$reward искр", "A chest for all three: +$reward sparks") }, style = T.smallB.copy(color = if (all && !got) C.ink else C.mute), modifier = Modifier.weight(1f).padding(start = 8.dp))
+                // a waiting chest is the one thing left: it looks like a button, so it isn't taken for a banner
+                if (all && !got) Text(tr("Открыть", "Open"), style = T.smallB.copy(color = Color.White), modifier = Modifier.clip(RoundedCornerShape(50)).background(C.acc).padding(horizontal = 12.dp, vertical = 6.dp))
             }
         }
         Spacer(Modifier.height(10.dp))

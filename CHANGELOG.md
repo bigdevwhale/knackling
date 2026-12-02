@@ -6,6 +6,22 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.4.0] - 2026-12-02
+
+### Added
+- **Several hobbies at once (#12).** «What shall we do?» takes a few hobbies (knitting under an audiobook): one clock runs for all of them, every apprentice works, and at the end their forms come one after another with the same time, each with its own mood, project and note.
+
+### Fixed
+- **The keyboard no longer covers the note (#15):** a field being typed in stays above the keyboard, also while a note grows line by line.
+- **A chest no longer looks like a stuck task (#14):** a chest waiting to be opened has an «Open» button, and the hint says that all three tasks open it; it was what the red «1» on «Tasks» counted.
+- **The timer opens at once:** after «Start timer» the clock page sometimes closed straight away, before the session was written.
+
+<!-- tg
+Можно включить несколько хобби сразу: вязание под аудиокнигу засчитается обоим
+Клавиатура больше не закрывает заметку к занятию
+Сундучок за все три задания теперь с кнопкой «Открыть» – это его ждала цифра на «Заданиях»
+-->
+
 ## [1.3.1] - 2026-11-29
 
 ### Fixed

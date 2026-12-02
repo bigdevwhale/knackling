@@ -37,13 +37,13 @@ object LiveNote {
     suspend fun show(ctx: Context) {
         if (!allowed(ctx)) return
         val c = ctx.container
-        val s = c.settings.now(); val h = s.live?.let { l -> c.dao.hobbyList().firstOrNull { it.id == l.hobbyId } }
-        val l = s.live ?: return hide(ctx)
+        val s = c.settings.now(); val l = s.live ?: return hide(ctx)
+        val hs = c.dao.hobbyList().let { all -> l.all.mapNotNull { id -> all.firstOrNull { it.id == id } } }; val h = hs.firstOrNull()
         Lang.ru = ctx.resources.configuration.locales[0].language == "ru"
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH, tr("Идёт занятие", "Session running"), NotificationManager.IMPORTANCE_LOW))
         val b = NotificationCompat.Builder(ctx, CH).setSmallIcon(R.drawable.ic_stat).setOngoing(true).setOnlyAlertOnce(true)
-            .setContentTitle(if (h != null) "${h.label} · ${h.name}" else tr("Занятие", "Session"))
+            .setContentTitle(if (hs.size > 1) hs.joinToString(" + ") { it.label } else if (h != null) "${h.label} · ${h.name}" else tr("Занятие", "Session"))
             .setContentIntent(open(ctx)).setCategory(NotificationCompat.CATEGORY_STOPWATCH)
         if (l.paused) b.setContentText(tr("На паузе", "Paused"))
         else b.setUsesChronometer(true).setWhen(System.currentTimeMillis() - l.ms()).setContentText(tr("Подмастерье смотрит, как ты работаешь", "Your apprentice is watching you work"))

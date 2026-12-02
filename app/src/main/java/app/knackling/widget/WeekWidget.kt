@@ -89,7 +89,7 @@ class WeekWidget : GlanceAppWidget() {
             // every hobby, in a list that scrolls when the widget is small (#11: four goals, two lines in sight)
             val rows = b.active.sortedBy { it.order }.map { h ->
                 val pic = (Art.pet(context, h.species, frameOf(b.stage(h).coerceAtLeast(0))) ?: Art.item(context, h.icon.ifBlank { "gear" }))?.asAndroidBitmap()
-                Row(h.id, h.label, b.weekMin(h), h.goal, pic, b.s.live?.hobbyId == h.id, b.s.live?.let { it.hobbyId == h.id && it.paused } == true)
+                Row(h.id, h.label, b.weekMin(h), h.goal, pic, b.s.live?.has(h.id) == true, b.s.live?.let { it.has(h.id) && it.paused } == true)
             }
             return p to rows
         }
@@ -156,7 +156,7 @@ class Toggle : ActionCallback {
         val id = parameters[HOBBY] ?: return
         val c = context.container
         val live = c.settings.now().live
-        if (live?.hobbyId == id) {
+        if (live?.has(id) == true) {
             // stopping hands over to the app, where the session is written down with its minutes
             context.startActivity(android.content.Intent(context, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
         } else c.startLive(id)

@@ -65,7 +65,7 @@ fun HomeScreen(b: Book, nav: Nav) {
         Hud(b, nav)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Workshop(b, Modifier.fillMaxSize()) { nav.push(Screen.HobbyInfo(it.id)) }
-            b.s.live?.let { l -> b.byId[l.hobbyId]?.let { h -> LiveTag(h, l.ms(), l.paused, Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) { nav.push(Screen.Live) } } }
+            b.s.live?.let { l -> b.byId[l.hobbyId]?.let { _ -> LiveTag(l.all.mapNotNull { b.byId[it]?.name }.joinToString(" + "), l.ms(), l.paused, Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) { nav.push(Screen.Live) } } }
                 ?: Bubble(b, Modifier.align(Alignment.TopCenter).padding(top = 6.dp, start = 30.dp, end = 30.dp)) { nav.push(Screen.HobbyInfo(it.id)) }
         }
         Shelf(b, nav)
@@ -115,12 +115,12 @@ private fun Chip2(icon: String, text: String, dim: Boolean = false) {
 
 /** A running session, pinned over the scene. */
 @Composable
-private fun LiveTag(h: Hobby, ms: Long, paused: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun LiveTag(names: String, ms: Long, paused: Boolean, modifier: Modifier, onClick: () -> Unit) {
     var now by remember { mutableStateOf(ms) }
     androidx.compose.runtime.LaunchedEffect(ms, paused) { now = ms; if (!paused) while (true) { delay(1000); now += 1000 } }
     Row(modifier.clip(RoundedCornerShape(50)).background(if (paused) C.ink else C.ok).tap(onClick).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.TIMER, Color.White, 18.dp)
-        Text("${h.name} · ${clock(now)}" + if (paused) tr(" · пауза", " · paused") else "", style = T.smallB.copy(color = Color.White), modifier = Modifier.padding(start = 6.dp))
+        Text("$names · ${clock(now)}" + if (paused) tr(" · пауза", " · paused") else "", style = T.smallB.copy(color = Color.White), modifier = Modifier.padding(start = 6.dp))
     }
 }
 

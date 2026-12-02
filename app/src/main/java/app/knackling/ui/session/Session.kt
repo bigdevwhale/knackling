@@ -99,20 +99,23 @@ fun unitOf(h: Hobby): app.knackling.domain.Unit? {
     return if (id == "-") null else Catalog.units[id]
 }
 
-/** «Which hobby?» – then time it or write down one that's done. */
+/** «Which hobby?» (one, or a few at once: knitting under an audiobook) – then time it or write down one that's done. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StartSheet(b: Book, nav: Nav, onDone: () -> Unit) {
     val c = LocalContext.current.container
-    var sel by rememberSaveable { mutableLongStateOf(b.active.singleOrNull()?.id ?: b.onStage.firstOrNull()?.id ?: 0L) }
+    var sel by rememberSaveable { mutableStateOf(listOfNotNull(b.active.singleOrNull()?.id ?: b.onStage.firstOrNull()?.id)) }
+    // the first pick only swaps the guessed hobby for the chosen one; after that a tap adds or takes away
+    var touched by rememberSaveable { mutableStateOf(false) }
     Sheet(onDone) {
         Text(tr("Чем займёмся?", "What shall we do?"), style = T.h2)
+        if (b.active.size > 1) Text(tr("Можно выбрать несколько, если занимаешься ими одновременно", "Pick a few if you do them at the same time"), style = T.small)
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 4) {
             b.active.forEach { h ->
-                val on = h.id == sel
+                val on = h.id in sel
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.accSoft else C.card).border(if (on) 2.dp else 1.dp, if (on) C.acc else C.line, RoundedCornerShape(12.dp))
-                    .tap { sel = h.id }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    .tap { sel = if (!touched) listOf(h.id) else if (on) sel - h.id else sel + h.id; touched = true }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val st = b.stage(h)
                     if (st < 0) Pic(eggOf(h.species), 46.dp) else Creature(h.species, frameOf(st), 50.dp, shiny = h.shiny)
                     Text(h.label, style = T.tiny.copy(color = C.ink), maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
@@ -122,8 +125,8 @@ fun StartSheet(b: Book, nav: Nav, onDone: () -> Unit) {
         }
         if (b.active.isEmpty()) Text(tr("Сначала добавь хобби.", "Add a hobby first."), style = T.body)
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Ghost(tr("Записать прошедшее", "Log a past one"), Modifier.weight(1f), small = true) { if (sel != 0L) { onDone(); nav.push(Screen.Log(sel)) } }
-            Btn(tr("Засечь время", "Start timer"), Modifier.weight(1f)) { if (sel != 0L) { onDone(); c.write { startLive(sel) }; nav.push(Screen.Live) } }
+            Ghost(tr("Записать прошедшее", "Log a past one"), Modifier.weight(1f), small = true) { if (sel.isNotEmpty()) { onDone(); nav.push(Screen.Log(sel.first(), next = sel.drop(1))) } }
+            Btn(tr("Засечь время", "Start timer"), Modifier.weight(1f)) { if (sel.isNotEmpty()) { onDone(); val s = sel; c.write { startLive(s.first(), also = s.drop(1)) }; nav.push(Screen.Live) } }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -135,14 +138,19 @@ fun LivePage(b: Book, nav: Nav) {
     val c = LocalContext.current.container
     val l = b.s.live
     val h = l?.let { b.byId[it.hobbyId] }
-    if (l == null || h == null) { LaunchedEffect(Unit) { nav.pop() }; return }
+    // just started, the clock is still being written: wait for it a moment before leaving (it used to close at once)
+    if (l == null || h == null) { LaunchedEffect(Unit) { delay(1500); nav.pop() }; return }
     var now by remember { mutableLongStateOf(l.ms()) }
     LaunchedEffect(l) { while (true) { now = l.ms(); delay(500) } }
     var quit by remember { mutableStateOf(false) }
     val st = b.stage(h)
     Page(tr("Занятие", "Session"), { nav.pop() }, scroll = false) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) { Pic(toolOf(h), 26.dp); Text(" " + h.label, style = T.h3) }
+            val mates = l.also.mapNotNull { b.byId[it] }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp, start = 20.dp, end = 20.dp)) {
+                Pic(toolOf(h), 26.dp); mates.forEach { Pic(toolOf(it), 26.dp) }
+                Text(" " + (listOf(h) + mates).joinToString(" + ") { it.label }, style = T.h3, maxLines = 2)
+            }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(260.dp).clip(CircleShape).background(C.card2), contentAlignment = Alignment.Center) {
                     if (st < 0) Pic(eggOf(h.species), 150.dp)
@@ -165,9 +173,9 @@ fun LivePage(b: Book, nav: Nav) {
                 Btn(tr("Готово", "Done"), Modifier.weight(1f)) {
                     val m = ((l.ms() + 30_000) / 60000).toInt().coerceAtLeast(1)
                     val start = System.currentTimeMillis() - l.ms()
-                    val idea = l.idea
+                    val idea = l.idea; val next = l.also.filter { it in b.byId }
                     c.write { stopLive() }
-                    nav.replace(Screen.Log(h.id, m, start, idea = idea))
+                    nav.replace(Screen.Log(h.id, m, start, idea = idea, next = next))
                 }
             }
         }
@@ -218,6 +226,8 @@ fun LogPage(scr: Screen.Log, b: Book, nav: Nav) {
             if (st < 0) Pic(eggOf(h.species), 56.dp) else Creature(h.species, frameOf(st, cheer = true), 64.dp, shiny = h.shiny)
             Column(Modifier.padding(start = 8.dp)) { Text(h.label, style = T.h3); Text(h.name, style = T.small) }
         }
+        val after = if (old == null) scr.next.mapNotNull { b.byId[it] } else emptyList()
+        if (after.isNotEmpty()) Text(tr("Потом запишем: ", "Next to log: ") + after.joinToString(", ") { it.label } + tr(" – с тем же временем", " – with the same time"), style = T.small, modifier = Modifier.padding(top = 6.dp))
         // how long
         Label(tr("Сколько длилось", "How long"))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().card().padding(10.dp)) {
@@ -300,7 +310,7 @@ fun LogPage(scr: Screen.Log, b: Book, nav: Nav) {
         Label(tr("Заметка", "A note"))
         Field(note, { note = it }, tr("Что получилось, что нет, что дальше", "What worked, what didn't, what's next"), single = false)
         Spacer(Modifier.height(18.dp))
-        Btn(tr("Сохранить", "Save"), Modifier.fillMaxWidth()) {
+        Btn(if (after.isNotEmpty()) tr("Сохранить и дальше", "Save and next") else tr("Сохранить", "Save"), Modifier.fillMaxWidth()) {
             val s = Session(id = old?.id ?: 0, hobbyId = h.id, start = start, day = dayOf(start), minutes = minutes, amount = amount.toIntOrNull() ?: 0, flow = flow,
                 note = note.trim(), photo = photo, projectId = project, idea = if (idea) (old?.idea?.takeIf { it >= 0 } ?: ideaIdx) else -1)
             val gain = Grow.xp(s)
@@ -310,7 +320,8 @@ fun LogPage(scr: Screen.Log, b: Book, nav: Nav) {
                 if (old?.photo?.isNotEmpty() == true && old.photo != photo) Photos.delete(app, old.photo)
                 if (old == null) say(tr("+$gain опыта · ${h.name} доволен", "+$gain experience · ${h.name} is pleased"))
             }
-            nav.pop()
+            // hobbies done alongside: their forms come one after another, with the same time
+            if (after.isNotEmpty()) nav.replace(Screen.Log(after.first().id, minutes, start, next = after.drop(1).map { it.id })) else nav.pop()
         }
     }
     if (del && old != null) Popup({ del = false }) {

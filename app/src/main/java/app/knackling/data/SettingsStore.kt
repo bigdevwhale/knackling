@@ -10,12 +10,18 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A session running right now: which hobby, since when, and the minutes already counted before a pause. */
-data class Live(val hobbyId: Long, val since: Long, val banked: Long = 0, val paused: Boolean = false, val idea: Boolean = false) {
+/**
+ * A session running right now: which hobby, since when, and the minutes already counted before a pause.
+ * [also]: hobbies done at the same time (knitting under an audiobook); each gets its own session at the end.
+ */
+data class Live(val hobbyId: Long, val since: Long, val banked: Long = 0, val paused: Boolean = false, val idea: Boolean = false, val also: List<Long> = emptyList()) {
     /** Milliseconds counted so far. */
     fun ms(now: Long = System.currentTimeMillis()) = banked + if (paused) 0 else (now - since).coerceAtLeast(0)
-    fun json(): JSONObject = JSONObject().put("h", hobbyId).put("s", since).put("b", banked).put("p", paused).put("i", idea)
-    companion object { fun of(j: JSONObject) = Live(j.getLong("h"), j.getLong("s"), j.optLong("b"), j.optBoolean("p"), j.optBoolean("i")) }
+    val all: List<Long> get() = listOf(hobbyId) + also
+    fun has(id: Long) = id == hobbyId || id in also
+    fun json(): JSONObject = JSONObject().put("h", hobbyId).put("s", since).put("b", banked).put("p", paused).put("i", idea).put("a", JSONArray(also))
+    companion object { fun of(j: JSONObject) = Live(j.getLong("h"), j.getLong("s"), j.optLong("b"), j.optBoolean("p"), j.optBoolean("i"),
+        j.optJSONArray("a")?.let { a -> List(a.length()) { a.getLong(it) } } ?: emptyList()) }
 }
 
 /** Everything that isn't a hobby, a session or a project. */

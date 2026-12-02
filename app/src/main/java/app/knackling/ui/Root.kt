@@ -67,8 +67,8 @@ sealed class Screen {
     data object AddHobby : Screen()
     data class EditHobby(val id: Long) : Screen()
     data object Live : Screen()
-    /** The form after a session (or for one from the past, or to edit one). */
-    data class Log(val hobbyId: Long, val minutes: Int = 30, val start: Long = 0, val sessionId: Long = 0, val idea: Boolean = false) : Screen()
+    /** The form after a session (or for one from the past, or to edit one); [next]: hobbies done alongside, whose forms follow. */
+    data class Log(val hobbyId: Long, val minutes: Int = 30, val start: Long = 0, val sessionId: Long = 0, val idea: Boolean = false, val next: List<Long> = emptyList()) : Screen()
     data class ProjectInfo(val id: Long) : Screen()
     data class ProjectEdit(val id: Long = 0, val hobbyId: Long = 0) : Screen()
     data class Species(val id: String) : Screen()
@@ -131,7 +131,8 @@ fun Root(s: Settings) {
             }
             Dock(nav.tab, b.s.live != null, { nav.tab = it }) { if (b.s.live != null) nav.push(Screen.Live) else nav.starting = true }
         }
-        for (scr in nav.stack) Box(Modifier.fillMaxSize()) {
+        // keyed: one log form replaced by the next one in a chain starts with its own fields, not the last one's
+        for (scr in nav.stack) androidx.compose.runtime.key(scr) { Box(Modifier.fillMaxSize()) {
             when (scr) {
                 is Screen.HobbyInfo -> app.knackling.ui.hobby.HobbyPage(scr.id, scr.tab, b, nav)
                 Screen.AddHobby -> app.knackling.ui.hobby.AddHobbyPage(b, nav)
@@ -144,7 +145,7 @@ fun Root(s: Settings) {
                 Screen.Shop -> app.knackling.ui.more.ShopPage(b, nav)
                 Screen.Settings -> app.knackling.ui.more.SettingsPage(b, nav)
             }
-        }
+        } }
         if (nav.starting) app.knackling.ui.session.StartSheet(b, nav) { nav.starting = false }
         nav.share?.let { k -> app.knackling.ui.share.ShareSheet(k, b) { nav.share = null } }
         val shots = BuildConfig.SHOTS

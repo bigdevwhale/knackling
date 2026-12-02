@@ -58,7 +58,7 @@ class AppContainer(context: Context) {
         dao.sessionList().filter { it.hobbyId == id }.forEach { Photos.delete(app, it.photo) }
         dao.projectList().filter { it.hobbyId == id }.forEach { Photos.delete(app, it.photo) }
         dao.deleteSessionsOf(id); dao.deleteProjectsOf(id); dao.deleteHobby(id)
-        settings.update { it.copy(stage = it.stage - id, live = it.live?.takeIf { l -> l.hobbyId != id }) }
+        settings.update { it.copy(stage = it.stage - id, live = it.live?.let { l -> if (l.hobbyId == id) l.also.firstOrNull()?.let { n -> l.copy(hobbyId = n, also = l.also.drop(1)) } else l.copy(also = l.also - id) }) }
     }
 
     // ---------- sessions ----------
@@ -69,9 +69,9 @@ class AppContainer(context: Context) {
     }.also { Widgets.refresh(app) }
     suspend fun deleteSession(s: Session) = lock.withLock { Photos.delete(app, s.photo); dao.deleteSession(s.id) }
 
-    /** Starts the clock on a hobby (another running session is dropped into the past as it is). */
-    suspend fun startLive(hobbyId: Long, idea: Boolean = false) {
-        settings.update { it.copy(live = Live(hobbyId, System.currentTimeMillis(), idea = idea)) }
+    /** Starts the clock on a hobby, and maybe [also] on others done alongside (another running session is dropped into the past as it is). */
+    suspend fun startLive(hobbyId: Long, idea: Boolean = false, also: List<Long> = emptyList()) {
+        settings.update { it.copy(live = Live(hobbyId, System.currentTimeMillis(), idea = idea, also = also - hobbyId)) }
         LiveNote.show(app); Widgets.refresh(app)
     }
     suspend fun pauseLive(on: Boolean) {

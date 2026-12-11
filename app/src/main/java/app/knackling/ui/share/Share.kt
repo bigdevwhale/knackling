@@ -193,7 +193,7 @@ class Painter(private val ctx: Context, private val b: Book) {
         // a polaroid, a little tilted, pinned with a pin
         c.save(); c.rotate(-2.5f, W / 2f, 520f)
         c.drawRect(RectF(150f, 120f, W - 150f, 960f), Paint().apply { color = 0xFFFFFFFF.toInt(); setShadowLayer(18f, 0f, 8f, 0x33000000) })
-        c.photo(s.photo, RectF(180f, 150f, W - 180f, 840f))
+        c.photo(app.knackling.data.Photos.split(s.photo).firstOrNull() ?: "", RectF(180f, 150f, W - 180f, 840f))
         c.text(fmtDayYear(s.day), W / 2f, 915f, 46f, ink, hand, Paint.Align.CENTER)
         c.restore()
         c.drawCircle(W / 2f, 140f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = red })
@@ -210,7 +210,7 @@ class Painter(private val ctx: Context, private val b: Book) {
         frame(c, col(h))
         c.text(tr("ГОТОВО!", "FINISHED!"), W / 2f, 160f, 64f, red, bold, Paint.Align.CENTER)
         c.block(p.title, 110f, 185f, W - 220, 70f, ink, hand, center = true, max = 2)
-        val cover = p.photo.ifEmpty { ss.firstOrNull { it.photo.isNotEmpty() }?.photo ?: "" }
+        val cover = p.photo.ifEmpty { ss.firstNotNullOfOrNull { app.knackling.data.Photos.split(it.photo).firstOrNull() } ?: "" }
         val r = RectF(190f, 340f, W - 190f, 900f)
         // a gilt frame around the work
         c.drawRect(RectF(r.left - 26, r.top - 26, r.right + 26, r.bottom + 26), Paint().apply { color = gold })

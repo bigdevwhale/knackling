@@ -128,7 +128,7 @@ class Book(val hobbies: List<Hobby>, val sessions: List<Session>, val projects: 
     }
 
     // ---------- sparks ----------
-    val photos = sessions.count { it.photo.isNotEmpty() }
+    val photos = sessions.sumOf { app.knackling.data.Photos.split(it.photo).size }
     val ideasDone = sessions.count { it.idea >= 0 }
     val badges: List<Badge> by lazy { Badges.earned(this) }
     val earned: Int by lazy { sessions.sumOf { it.minutes } / 15 + sessions.size + photos * 2 + ideasDone * 3 + projectsDone.size * 10 + s.bonus + badges.size * 5 }

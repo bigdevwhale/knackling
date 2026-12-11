@@ -55,6 +55,11 @@ data class Session(
     val idea: Int = -1,          // the index of the idea tried, −1 none
 )
 
+/** Every photo of a session (#17): [Session.photo] holds their file names comma-separated. */
+val Session.photos: List<String> get() = Photos.split(photo)
+/** The first photo, for thumbnails and postcards. */
+val Session.cover: String get() = photos.firstOrNull() ?: ""
+
 /**
  * A thing in the making: a scarf, a song to learn, a book. Progress is either a percentage ([progress], fractions allowed)
  * or [steps] stages ticked one by one ([marks]: «1» for a stage done, «0» not yet), like a month's daily drawings.

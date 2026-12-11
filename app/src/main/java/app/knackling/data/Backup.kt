@@ -67,7 +67,7 @@ class Backup(val hobbies: List<Hobby>, val sessions: List<Session>, val projects
                 if (pids.size != projects.size || pids.any { it <= 0 }) throw BadBackup()
                 val sessions = rows("sessions").map { o ->
                     Session(hobbyId = o.getLong("hobbyId"), start = o.getLong("start"), day = o.getLong("day"), minutes = o.getInt("minutes").coerceIn(1, 24 * 60),
-                        amount = o.optInt("amount").coerceAtLeast(0), flow = o.optInt("flow").coerceIn(0, 3), note = o.optString("note"), photo = pic(o.optString("photo")),
+                        amount = o.optInt("amount").coerceAtLeast(0), flow = o.optInt("flow").coerceIn(0, 3), note = o.optString("note"), photo = Photos.join(Photos.split(o.optString("photo")).map(::pic)),
                         projectId = o.optLong("projectId").takeIf { it in pids } ?: 0, idea = o.optInt("idea", -1).coerceIn(-1, 9))
                 }.filter { it.hobbyId in ids }
                 val s = Settings.of(j.optJSONObject("settings") ?: JSONObject())
@@ -87,7 +87,7 @@ class Backup(val hobbies: List<Hobby>, val sessions: List<Session>, val projects
         fun write(ctx: Context, out: OutputStream, b: Backup) {
             ZipOutputStream(out).use { z ->
                 z.putNextEntry(ZipEntry("data.json")); z.write(b.json().toString().toByteArray()); z.closeEntry()
-                val names = (b.sessions.map { it.photo } + b.projects.map { it.photo }).filter { it.isNotEmpty() }.toSet()
+                val names = (b.sessions.flatMap { Photos.split(it.photo) } + b.projects.map { it.photo }).filter { it.isNotEmpty() }.toSet()
                 names.forEach { n -> val f = Photos.file(ctx, n); if (f.exists()) { z.putNextEntry(ZipEntry("photos/$n")); f.inputStream().use { it.copyTo(z) }; z.closeEntry() } }
             }
         }

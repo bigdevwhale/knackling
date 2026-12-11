@@ -215,8 +215,19 @@ fun LogPage(scr: Screen.Log, b: Book, nav: Nav) {
     val unit = unitOf(h)
 
     val shot = remember { Photos.camera(ctx) }
-    val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok && shot != null) Photos.take(ctx, shot.second)?.let { photo = it } }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let { u -> Photos.take(ctx, u)?.let { photo = it } } }
+    // several photos to a session (#17); one shot with the camera goes straight to cropping (#18)
+    val pics = Photos.split(photo)
+    val kept = remember(old) { Photos.split(old?.photo ?: "").toSet() }
+    var cropping by remember { mutableStateOf<String?>(null) }
+    val room = Photos.PER_SESSION - pics.size
+    val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok && shot != null) Photos.take(ctx, shot.second)?.let { photo = Photos.join(Photos.split(photo) + it); cropping = it }
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(Photos.PER_SESSION)) { uris: List<Uri> ->
+        val got = uris.take(Photos.PER_SESSION - Photos.split(photo).size).mapNotNull { Photos.take(ctx, it) }
+        photo = Photos.join(Photos.split(photo) + got)
+    }
+    fun drop(n: String) { if (n !in kept) Photos.delete(ctx, n); photo = Photos.join(Photos.split(photo) - n) }
 
     Page(if (old != null) tr("Занятие", "Session") else tr("Записать занятие", "Log a session"), { nav.pop() }, action = {
         if (old != null) Box(Modifier.size(44.dp).clip(CircleShape).tap { del = true }, contentAlignment = Alignment.Center) { Icon(Icons.TRASH, C.mute, 22.dp) }
@@ -293,19 +304,33 @@ fun LogPage(scr: Screen.Log, b: Book, nav: Nav) {
         }
         if (proj != null) ProgressEditor(proj.copy(progress = progress, marks = marks), Modifier.padding(top = 8.dp)) { np -> progress = np.progress; marks = np.marks }
         // a photo
-        Label(tr("Фото работы", "A photo of the work"))
-        if (photo.isNotEmpty()) {
-            val img by produceState<android.graphics.Bitmap?>(null, photo) { value = Photos.load(ctx, photo, 900) }
-            Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(12.dp)).background(C.card2)) {
-                img?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp).clip(CircleShape).background(Color(0x99000000)).tap { if (old?.photo != photo) Photos.delete(ctx, photo); photo = "" },
-                    contentAlignment = Alignment.Center) { Icon(Icons.CLOSE, Color.White, 18.dp) }
-            }
-        } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Ghost(tr("Камера", "Camera"), Modifier.weight(1f), small = true) { shot?.let { runCatching { cam.launch(it.second) } } }
-            Ghost(tr("Из галереи", "From gallery"), Modifier.weight(1f), small = true) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        Label(if (pics.size > 1) tr("Фото работы · ${pics.size}", "Photos of the work · ${pics.size}") else tr("Фото работы", "A photo of the work"))
+        @Composable fun Shot(n: String, mod: Modifier) {
+                val img by produceState<android.graphics.Bitmap?>(null, n) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Photos.load(ctx, n, 600) } }
+                Box(mod.clip(RoundedCornerShape(12.dp)).background(C.card2).tap { cropping = n }) {
+                    img?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(34.dp).clip(CircleShape).background(Color(0x99000000)).tap { drop(n) },
+                        contentAlignment = Alignment.Center) { Icon(Icons.CLOSE, Color.White, 18.dp) }
+                    Text(tr("обрезать", "crop"), style = T.tiny.copy(color = Color.White), modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                        .clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 2.dp))
+                }
         }
-        Text(tr("+15 опыта за фото", "+15 experience for a photo"), style = T.tiny, modifier = Modifier.padding(top = 4.dp))
+        // one photo fills the width; several sit side by side and scroll
+        if (pics.size == 1) Shot(pics[0], Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+        else if (pics.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pics.forEach { n -> Shot(n, Modifier.size(150.dp)) }
+        }
+        if (room > 0) Row(Modifier.padding(top = if (pics.isEmpty()) 0.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val more = pics.isNotEmpty()
+            Ghost((if (more) "+ " else "") + tr("Камера", "Camera"), Modifier.weight(1f), small = true) { shot?.let { runCatching { cam.launch(it.second) } } }
+            Ghost((if (more) "+ " else "") + tr("Из галереи", "From gallery"), Modifier.weight(1f), small = true) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        }
+        Text(if (pics.isEmpty()) tr("+15 опыта за фото · можно несколько, до ${Photos.PER_SESSION}", "+15 experience for a photo · several allowed, up to ${Photos.PER_SESSION}")
+            else tr("Нажмите на фото, чтобы обрезать его", "Tap a photo to crop it"), style = T.tiny, modifier = Modifier.padding(top = 4.dp))
+        cropping?.let { n -> CropPhoto(n) { fresh ->
+            if (fresh != null) { if (n !in kept) Photos.delete(ctx, n); photo = Photos.join(Photos.split(photo).map { if (it == n) fresh else it }) }
+            cropping = null
+        } }
         // a note
         Label(tr("Заметка", "A note"))
         Field(note, { note = it }, tr("Что получилось, что нет, что дальше", "What worked, what didn't, what's next"), single = false)
@@ -317,7 +342,8 @@ fun LogPage(scr: Screen.Log, b: Book, nav: Nav) {
             c.write {
                 saveSession(s)
                 if (proj != null && (proj.progress != progress || proj.marks != marks)) saveProject(proj.copy(progress = progress, marks = marks))
-                if (old?.photo?.isNotEmpty() == true && old.photo != photo) Photos.delete(app, old.photo)
+                // photos taken off the session (or replaced by a cropped copy) go with the save
+                (kept - Photos.split(photo).toSet()).forEach { Photos.delete(app, it) }
                 if (old == null) say(tr("+$gain опыта · ${h.name} доволен", "+$gain experience · ${h.name} is pleased"))
             }
             // hobbies done alongside: their forms come one after another, with the same time

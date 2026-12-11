@@ -164,22 +164,28 @@ fun SessionRow(s: Session, b: Book, showHobby: Boolean = true, day: Boolean = fa
             Text(sub.joinToString(" · "), style = T.tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (s.note.isNotBlank()) Text(s.note, style = T.handS, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (s.photo.isNotEmpty()) Photo(s.photo, Modifier.padding(start = 8.dp).size(52.dp).clip(RoundedCornerShape(8.dp)), 200)
+        if (s.photo.isNotEmpty()) Box(Modifier.padding(start = 8.dp)) {
+            val all = Photos.split(s.photo)
+            Photo(all.first(), Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)), 200)
+            if (all.size > 1) Text("${all.size}", style = T.tiny.copy(color = Color.White), modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp)
+                .clip(RoundedCornerShape(6.dp)).background(Color(0x99000000)).padding(horizontal = 4.dp))
+        }
     }
 }
 
 /** The showcase: photos pinned on a cork wall, a little crooked, each with its hobby's tool. */
 @Composable
 private fun Showcase(list: List<Session>, b: Book, nav: Nav) {
-    val pics = remember(list) { list.filter { it.photo.isNotEmpty() } }
-    var open by remember { mutableStateOf<Session?>(null) }
+    // every photo of every session on the wall, not only the first (#17)
+    val pics = remember(list) { list.flatMap { s -> Photos.split(s.photo).map { s to it } } }
+    var open by remember { mutableStateOf<Pair<Session, String>?>(null) }
     if (pics.isEmpty()) { Empty(tr("Сфотографируй работу после занятия – и она повиснет здесь.", "Photograph your work after a session and it will hang here.")); return }
     LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Color(0xFFC79A64)).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(pics, key = { it.id }) { s ->
-            val tilt = ((s.id % 7) - 3) * .9f
-            Column(Modifier.rotate(tilt).background(Color(0xFFFFFBF2)).padding(4.dp).tap { open = s }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Photo(s.photo, Modifier.fillMaxWidth().aspectRatio(1f))
+        items(pics, key = { "${it.first.id}:${it.second}" }) { (s, name) ->
+            val tilt = (((s.id + name.hashCode()) % 7 + 7) % 7 - 3) * .9f
+            Column(Modifier.rotate(tilt).background(Color(0xFFFFFBF2)).padding(4.dp).tap { open = s to name }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Photo(name, Modifier.fillMaxWidth().aspectRatio(1f))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     b.byId[s.hobbyId]?.let { Pic(toolOf(it), 14.dp) }
                     Text(" " + app.knackling.domain.fmtDayShort(s.day), style = T.tiny.copy(color = Color(0xFF6B5A44)))
@@ -187,8 +193,8 @@ private fun Showcase(list: List<Session>, b: Book, nav: Nav) {
             }
         }
     }
-    open?.let { s -> Popup({ open = null }) {
-        Photo(s.photo, Modifier.fillMaxWidth().aspectRatio(.8f).clip(RoundedCornerShape(10.dp)), 1200)
+    open?.let { (s, name) -> Popup({ open = null }) {
+        Photo(name, Modifier.fillMaxWidth().aspectRatio(.8f).clip(RoundedCornerShape(10.dp)), 1200)
         val h = b.byId[s.hobbyId]
         Text("${h?.label ?: ""} · ${fmtDayYear(s.day)}", style = T.bodyB, modifier = Modifier.padding(top = 8.dp))
         if (s.note.isNotBlank()) Text(s.note, style = T.handS)
@@ -255,7 +261,7 @@ fun ProjectPage(id: Long, b: Book, nav: Nav) {
     Page(p.title, { nav.pop() }, action = {
         Box(Modifier.size(44.dp).clip(CircleShape).tap { nav.push(Screen.ProjectEdit(p.id, p.hobbyId)) }, contentAlignment = Alignment.Center) { Icon(Icons.EDIT, C.ink, 21.dp) }
     }) {
-        val cover = p.photo.ifEmpty { ss.firstOrNull { it.photo.isNotEmpty() }?.photo ?: "" }
+        val cover = p.photo.ifEmpty { ss.firstNotNullOfOrNull { app.knackling.data.Photos.split(it.photo).firstOrNull() } ?: "" }
         if (cover.isNotEmpty()) Photo(cover, Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(12.dp)), 1200)
         else Box(Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(12.dp)).background(colorOf(h).copy(alpha = .15f)), contentAlignment = Alignment.Center) { Pic(toolOf(h), 110.dp) }
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {

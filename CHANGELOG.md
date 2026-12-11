@@ -6,6 +6,17 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.5.0] - 2026-12-11
+
+### Added
+- **Several photos to a session (#17):** up to 8, from the camera one by one or a few at once from the gallery. The journal shows how many, and the showcase hangs every one of them.
+- **Cropping a photo (#18):** a shot from the camera opens straight in a crop frame (drag the corners or move it whole); any photo can be cropped later by tapping it.
+
+<!-- tg
+К занятию можно приложить несколько фото – до восьми, и все они висят на витрине
+Фото можно обрезать: снимок с камеры сразу открывается в рамке, а любое другое – по нажатию
+-->
+
 ## [1.4.0] - 2026-12-02
 
 ### Added

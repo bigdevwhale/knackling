@@ -43,7 +43,30 @@ object Photos {
         name
     }.getOrNull()
 
-    fun delete(ctx: Context, name: String) { if (name.isNotEmpty() && !name.contains('/')) file(ctx, name).delete() }
+    /** How many photos one session may hold (#17). */
+    const val PER_SESSION = 8
+
+    /** A session's photos: file names kept comma-separated in one field, so older records (one name) read as they are. */
+    fun split(names: String): List<String> = names.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    fun join(names: List<String>): String = names.filter { it.isNotEmpty() }.distinct().joinToString(",")
+
+    /** Deletes a photo, or every photo of a comma-separated list. */
+    fun delete(ctx: Context, name: String) { split(name).forEach { n -> if (!n.contains('/')) file(ctx, n).delete() } }
+
+    /**
+     * Cuts a photo to [l],[t]–[r],[b] (fractions of its width and height) into a new file (#18); the original stays,
+     * so a session left unsaved keeps its picture. The new name, or null.
+     */
+    fun crop(ctx: Context, name: String, l: Float, t: Float, r: Float, b: Float): String? = runCatching {
+        val src = BitmapFactory.decodeFile(file(ctx, name).path) ?: return null
+        val x = (l.coerceIn(0f, 1f) * src.width).toInt(); val y = (t.coerceIn(0f, 1f) * src.height).toInt()
+        val w = ((r.coerceIn(0f, 1f) - l.coerceIn(0f, 1f)) * src.width).toInt().coerceIn(1, src.width - x)
+        val h = ((b.coerceIn(0f, 1f) - t.coerceIn(0f, 1f)) * src.height).toInt().coerceIn(1, src.height - y)
+        val out = Bitmap.createBitmap(src, x, y, w, h)
+        val fresh = UUID.randomUUID().toString().take(12) + ".jpg"
+        file(ctx, fresh).outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        fresh
+    }.getOrNull()
 
     /** A small decoded copy for lists and cards. */
     fun load(ctx: Context, name: String, max: Int = 600): Bitmap? {

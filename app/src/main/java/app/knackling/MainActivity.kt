@@ -32,7 +32,7 @@ class MainActivity : AppCompatActivity() {
         Lang.ru = resources.configuration.locales[0].language == "ru"
         if (BuildConfig.DEMO) {
             container.scope.launch { DemoSeed.seedIfEmpty(container) }
-            Start.tab = intent.getIntExtra("tab", 0); Start.open = intent.getStringExtra("open")
+            if (savedInstanceState == null) { Start.tab = intent.getIntExtra("tab", 0); Start.open = intent.getStringExtra("open") }
         }
         Nudge.schedule(this)
         setContent {

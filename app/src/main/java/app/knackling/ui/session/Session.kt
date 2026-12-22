@@ -171,11 +171,10 @@ fun LivePage(b: Book, nav: Nav) {
                 Ghost(tr("Отменить", "Cancel"), Modifier.weight(.8f), small = true) { quit = true }
                 Ghost(if (l.paused) tr("Дальше", "Resume") else tr("Пауза", "Pause"), Modifier.weight(1f)) { c.write { pauseLive(!l.paused) } }
                 Btn(tr("Готово", "Done"), Modifier.weight(1f)) {
-                    val m = ((l.ms() + 30_000) / 60000).toInt().coerceAtLeast(1)
-                    val start = System.currentTimeMillis() - l.ms()
-                    val idea = l.idea; val next = l.also.filter { it in b.byId }
-                    c.write { stopLive() }
-                    nav.replace(Screen.Log(h.id, m, start, idea = idea, next = next))
+                    val f = l.finished(System.currentTimeMillis())
+                    val m = ((f.ms() + 30_000) / 60000).toInt().coerceAtLeast(1)
+                    c.write { finishLive() }
+                    nav.replace(Screen.Log(h.id, m, f.end - f.ms(), idea = f.idea, next = f.also.filter { it in b.byId }, live = true))
                 }
             }
         }
@@ -218,7 +217,7 @@ fun LogPage(scr: Screen.Log, b: Book, nav: Nav) {
     // several photos to a session (#17); one shot with the camera goes straight to cropping (#18)
     val pics = Photos.split(photo)
     val kept = remember(old) { Photos.split(old?.photo ?: "").toSet() }
-    var cropping by remember { mutableStateOf<String?>(null) }
+    var cropping by rememberSaveable { mutableStateOf<String?>(null) }
     val room = Photos.PER_SESSION - pics.size
     val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok && shot != null) Photos.take(ctx, shot.second)?.let { photo = Photos.join(Photos.split(photo) + it); cropping = it }
@@ -229,7 +228,7 @@ fun LogPage(scr: Screen.Log, b: Book, nav: Nav) {
     }
     fun drop(n: String) { if (n !in kept) Photos.delete(ctx, n); photo = Photos.join(Photos.split(photo) - n) }
 
-    Page(if (old != null) tr("Занятие", "Session") else tr("Записать занятие", "Log a session"), { nav.pop() }, action = {
+    Page(if (old != null) tr("Занятие", "Session") else tr("Записать занятие", "Log a session"), { if (scr.live) nav.replace(Screen.Live) else nav.pop() }, action = {
         if (old != null) Box(Modifier.size(44.dp).clip(CircleShape).tap { del = true }, contentAlignment = Alignment.Center) { Icon(Icons.TRASH, C.mute, 22.dp) }
     }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -341,13 +340,14 @@ fun LogPage(scr: Screen.Log, b: Book, nav: Nav) {
             val gain = Grow.xp(s)
             c.write {
                 saveSession(s)
+                if (scr.live) loggedLive(h.id)
                 if (proj != null && (proj.progress != progress || proj.marks != marks)) saveProject(proj.copy(progress = progress, marks = marks))
                 // photos taken off the session (or replaced by a cropped copy) go with the save
                 (kept - Photos.split(photo).toSet()).forEach { Photos.delete(app, it) }
                 if (old == null) say(tr("+$gain опыта · ${h.name} доволен", "+$gain experience · ${h.name} is pleased"))
             }
             // hobbies done alongside: their forms come one after another, with the same time
-            if (after.isNotEmpty()) nav.replace(Screen.Log(after.first().id, minutes, start, next = after.drop(1).map { it.id })) else nav.pop()
+            if (after.isNotEmpty()) nav.replace(Screen.Log(after.first().id, minutes, start, next = after.drop(1).map { it.id }, live = scr.live)) else nav.pop()
         }
     }
     if (del && old != null) Popup({ del = false }) {

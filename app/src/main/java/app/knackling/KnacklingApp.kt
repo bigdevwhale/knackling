@@ -77,9 +77,13 @@ class AppContainer(context: Context) {
     suspend fun pauseLive(on: Boolean) {
         settings.update { s -> val l = s.live ?: return@update s
             val now = System.currentTimeMillis()
-            s.copy(live = if (on && !l.paused) l.copy(banked = l.ms(now), paused = true) else if (!on && l.paused) l.copy(since = now, paused = false) else l) }
+            s.copy(live = if (on && !l.paused) l.copy(banked = l.ms(now), paused = true) else if (!on) l.resumed(now) else l) }
         LiveNote.show(app)
     }
+    /** «Done»: the clock stands while the form is filled in; the time goes only when the session is saved or cancelled (#20). */
+    suspend fun finishLive() { settings.update { s -> s.copy(live = s.live?.finished(System.currentTimeMillis())) }; LiveNote.show(app); Widgets.refresh(app) }
+    /** The hobby's session is written down: its time goes, that of hobbies done alongside waits for their forms. */
+    suspend fun loggedLive(hobbyId: Long) { settings.update { s -> s.copy(live = s.live?.without(hobbyId)) }; LiveNote.show(app); Widgets.refresh(app) }
     suspend fun stopLive() { settings.update { it.copy(live = null) }; LiveNote.hide(app); Widgets.refresh(app) }
 
     // ---------- projects ----------

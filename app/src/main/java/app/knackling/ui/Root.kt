@@ -31,6 +31,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,13 +69,33 @@ sealed class Screen {
     data object AddHobby : Screen()
     data class EditHobby(val id: Long) : Screen()
     data object Live : Screen()
-    /** The form after a session (or for one from the past, or to edit one); [next]: hobbies done alongside, whose forms follow. */
-    data class Log(val hobbyId: Long, val minutes: Int = 30, val start: Long = 0, val sessionId: Long = 0, val idea: Boolean = false, val next: List<Long> = emptyList()) : Screen()
+    /** The form after a session (or for one from the past, or to edit one); [next]: hobbies done alongside, whose forms follow;
+     * [live]: the time came from the clock, which keeps it until the form is saved. */
+    data class Log(val hobbyId: Long, val minutes: Int = 30, val start: Long = 0, val sessionId: Long = 0, val idea: Boolean = false, val next: List<Long> = emptyList(), val live: Boolean = false) : Screen()
     data class ProjectInfo(val id: Long) : Screen()
     data class ProjectEdit(val id: Long = 0, val hobbyId: Long = 0) : Screen()
     data class Species(val id: String) : Screen()
     data object Shop : Screen()
     data object Settings : Screen()
+
+    /** The page as a line of text, for [Nav.Keep]. */
+    fun line(): String = when (this) {
+        is HobbyInfo -> "hobby/$id/$tab"; AddHobby -> "add"; is EditHobby -> "edit/$id"; Live -> "live"; Shop -> "shop"; Settings -> "settings"
+        is Log -> "log/$hobbyId/$minutes/$start/$sessionId/$idea/${next.joinToString(",")}/$live"
+        is ProjectInfo -> "project/$id"; is ProjectEdit -> "plan/$id/$hobbyId"; is Species -> "species/$id"
+    }
+
+    companion object {
+        fun of(line: String): Screen? = runCatching {
+            val p = line.split('/')
+            when (p[0]) {
+                "hobby" -> HobbyInfo(p[1].toLong(), p[2].toInt()); "add" -> AddHobby; "edit" -> EditHobby(p[1].toLong()); "live" -> Live; "shop" -> Shop; "settings" -> Settings
+                "log" -> Log(p[1].toLong(), p[2].toInt(), p[3].toLong(), p[4].toLong(), p[5].toBoolean(), p[6].split(',').mapNotNull { it.toLongOrNull() }, p[7].toBoolean())
+                "project" -> ProjectInfo(p[1].toLong()); "plan" -> ProjectEdit(p[1].toLong(), p[2].toLong()); "species" -> Species(p[1])
+                else -> null
+            }
+        }.getOrNull()
+    }
 }
 
 class Nav {
@@ -86,6 +108,12 @@ class Nav {
     fun push(s: Screen) { stack.add(s) }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
     fun replace(s: Screen) { pop(); push(s) }
+
+    companion object {
+        /** The tab and the open pages outlive the app being closed by the phone, as happens behind the camera (#20). */
+        val Keep = listSaver<Nav, String>(save = { n -> listOf(n.tab.toString()) + n.stack.map { it.line() } },
+            restore = { l -> Nav().apply { tab = l.first().toIntOrNull() ?: 0; stack.addAll(l.drop(1).mapNotNull(Screen::of)) } })
+    }
 }
 
 private data class All(val h: List<Hobby>, val s: List<Session>, val p: List<Project>)
@@ -100,7 +128,7 @@ fun Root(s: Settings) {
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); tick++ } }
     val b = remember(s, q, tick) { Book(q.h, q.s, q.p, s, c.clock()) }
-    val nav = remember { Nav().apply { tab = Start.tab } }
+    val nav = rememberSaveable(saver = Nav.Keep) { Nav().apply { tab = Start.tab } }
     var note by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { c.news.collect { note = it; delay(2600); note = null } }
     LaunchedEffect(q.h.isNotEmpty()) {

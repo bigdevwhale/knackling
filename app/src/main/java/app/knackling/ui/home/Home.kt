@@ -119,8 +119,8 @@ private fun LiveTag(names: String, ms: Long, paused: Boolean, modifier: Modifier
     var now by remember { mutableStateOf(ms) }
     androidx.compose.runtime.LaunchedEffect(ms, paused) { now = ms; if (!paused) while (true) { delay(1000); now += 1000 } }
     Row(modifier.clip(RoundedCornerShape(50)).background(if (paused) C.ink else C.ok).tap(onClick).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.TIMER, Color.White, 18.dp)
-        Text("$names · ${clock(now)}" + if (paused) tr(" · пауза", " · paused") else "", style = T.smallB.copy(color = Color.White), modifier = Modifier.padding(start = 6.dp))
+        Icon(Icons.TIMER, if (paused) C.bg else Color.White, 18.dp)
+        Text("$names · ${clock(now)}" + if (paused) tr(" · пауза", " · paused") else "", style = T.smallB.copy(color = if (paused) C.bg else Color.White), modifier = Modifier.padding(start = 6.dp))
     }
 }
 

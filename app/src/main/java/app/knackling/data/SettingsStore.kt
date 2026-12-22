@@ -13,15 +13,21 @@ import org.json.JSONObject
 /**
  * A session running right now: which hobby, since when, and the minutes already counted before a pause.
  * [also]: hobbies done at the same time (knitting under an audiobook); each gets its own session at the end.
+ * [end]: when «Done» was pressed; the clock stands, but the time is kept until its session is saved (#20).
  */
-data class Live(val hobbyId: Long, val since: Long, val banked: Long = 0, val paused: Boolean = false, val idea: Boolean = false, val also: List<Long> = emptyList()) {
+data class Live(val hobbyId: Long, val since: Long, val banked: Long = 0, val paused: Boolean = false, val idea: Boolean = false, val also: List<Long> = emptyList(), val end: Long = 0) {
     /** Milliseconds counted so far. */
     fun ms(now: Long = System.currentTimeMillis()) = banked + if (paused) 0 else (now - since).coerceAtLeast(0)
     val all: List<Long> get() = listOf(hobbyId) + also
+    /** «Done»: stands still from [now] on; pressed again, it keeps the first moment. */
+    fun finished(now: Long) = if (end > 0) this else copy(banked = ms(now), paused = true, end = now)
+    fun resumed(now: Long) = if (paused) copy(since = now, paused = false, end = 0) else this
+    /** What is left to write down once [id] has its session; null when that was the last one. */
+    fun without(id: Long): Live? = if (!has(id)) this else (all - id).let { rest -> if (rest.isEmpty()) null else copy(hobbyId = rest.first(), also = rest.drop(1), idea = false) }
     fun has(id: Long) = id == hobbyId || id in also
-    fun json(): JSONObject = JSONObject().put("h", hobbyId).put("s", since).put("b", banked).put("p", paused).put("i", idea).put("a", JSONArray(also))
+    fun json(): JSONObject = JSONObject().put("h", hobbyId).put("s", since).put("b", banked).put("p", paused).put("i", idea).put("a", JSONArray(also)).put("e", end)
     companion object { fun of(j: JSONObject) = Live(j.getLong("h"), j.getLong("s"), j.optLong("b"), j.optBoolean("p"), j.optBoolean("i"),
-        j.optJSONArray("a")?.let { a -> List(a.length()) { a.getLong(it) } } ?: emptyList()) }
+        j.optJSONArray("a")?.let { a -> List(a.length()) { a.getLong(it) } } ?: emptyList(), j.optLong("e")) }
 }
 
 /** Everything that isn't a hobby, a session or a project. */

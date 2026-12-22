@@ -6,6 +6,18 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.5.1] - 2026-12-22
+
+### Fixed
+- **A session is no longer lost behind the camera (#20):** if the phone closes the app while the camera is open, the form comes back with the photo and everything typed in.
+- **The timed minutes are kept until the session is saved or cancelled.** Back from the form returns to the stopped clock: go on, finish again or cancel.
+- The «paused» tag in the workshop is readable in the dark theme.
+
+<!-- tg
+Занятие больше не пропадает после фото: даже если телефон закрыл приложение, форма вернётся со снимком и всем, что вы успели записать
+Время с таймера хранится, пока вы не сохраните или не отмените занятие
+-->
+
 ## [1.5.0] - 2026-12-11
 
 ### Added
